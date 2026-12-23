@@ -19,13 +19,14 @@
 <meta name="twitter:image" content="https://dklaudio.github.io/devil-303/assets/og-image.jpg">
 <style>
   :root {
-    --panel: #1a1a1b;
-    --panel-2: #232324;
-    --ink: #efeee9;
-    --quiet: #a9a8a4;
-    --line: #3a3a3c;
+    --panel: #b4afad;   /* the silver panel */
+    --panel-2: #c9c7c3; /* the keys */
+    --ink: #1c1b1a;     /* the panel print */
+    --quiet: #393634;
+    --line: #7f7a76;
+    --black: #262524;   /* the black key bed */
     --led: #ff3830;
-    --led-dim: #3a0e0c;
+    --print: #b3261a;   /* the red print */
     --font: "Helvetica Neue", Helvetica, Arial, sans-serif;
   }
   * { box-sizing: border-box; }
@@ -126,7 +127,28 @@
     .thumb span { display: none; }
     nav a:not(.nav-donate) { display: none; }
   }
-  .ghost { border: 1px solid var(--line); }
+
+  /* Dark parts: header, the photo's backdrop, the black key bed and the footer. */
+  header, .hero, .support, footer { --ink: #f1efea; --quiet: #c6c2bb; --line: #57524e; color: var(--ink); }
+  header { background: #161616; }
+  .hero { background: linear-gradient(90deg, #161616 0%, #393634 48%, #5a5551 100%); }
+  .hero-photo { width: 100%; }
+  .support, footer { background: var(--black); }
+  .support .steps li { --ink: #1c1b1a; --quiet: #393634; --line: #111; }
+  .card, .steps li { border-radius: 5px; border-color: #4a4643; box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 5px rgba(0,0,0,.22); }
+  .card.hot { border-color: #4a4643; background: linear-gradient(180deg, #d6d4d0 0%, var(--panel-2) 100%); }
+  .card .k { display: table; background: var(--black); color: #f1efea; padding: 5px 8px; border-radius: 2px; }
+  .card.hot .k { color: #ff6a5c; }
+  .steps li::before { color: var(--print); }
+  .btn { border-radius: 5px; }
+  .donate { background: #d42a20; }
+  .donate:hover { background: #e2372c; }
+  .download { background: var(--black); color: #f1efea; }
+  .download:hover { background: #000; }
+  .stage img { border-color: #4a4643; border-radius: 6px; box-shadow: 0 14px 30px rgba(0,0,0,.35); }
+  .thumb img { border-color: #4a4643; border-radius: 5px; opacity: .75; }
+  .thumb[aria-current="true"] img { border-color: var(--print); }
+  .ghost { border: 1px solid #8a7b74; }
   .ghost:hover { border-color: var(--quiet); }
   .hero-photo { margin-top: -40px; }
   @media (max-width: 860px) { .hero-photo { margin-top: 0; } }
