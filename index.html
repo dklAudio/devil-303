@@ -179,7 +179,11 @@
   .ab-clip[aria-current="true"] { border-color: var(--print) !important; color: var(--ink); }
   .ab-knobs { margin: 22px 0 0; }
   .ab-knobs figcaption { color: var(--quiet); font-size: 15px; margin-bottom: 8px; }
-  .ab-knobs img { display: block; width: 100%; max-width: 1160px; height: auto; border: 1px solid #4a4643; border-radius: 6px; }
+  .ab-strip { position: relative; max-width: 1160px; border: 1px solid #4a4643; border-radius: 6px; overflow: hidden; }
+  .ab-knobs img { display: block; width: 100%; height: auto; }
+  /* The moving cutoff knob: one picture of all 128 positions, 16 across, laid over the strip's knob. */
+  .ab-turn { position: absolute; left: 47.845%; top: 27.333%; width: 7.931%; height: 61.333%;
+    background: url(assets/audio/cutoff-frames.jpg) 0 0 / 1600% 800% no-repeat; }
   .ab-touch { display: none; }
   @media (hover: none) { .ab-hover { display: none; } .ab-touch { display: inline; } }
   .ab-hint { color: var(--quiet); font-size: 15px; }
@@ -254,7 +258,7 @@
       </div>
       <figure class="ab-knobs" id="ab-knobs" hidden>
         <figcaption>Knob positions for this clip</figcaption>
-        <img id="ab-knobs-img" alt="" width="1160" height="150">
+        <div class="ab-strip"><img id="ab-knobs-img" alt="" width="1160" height="150"><span class="ab-turn" id="ab-turn" hidden></span></div>
       </figure>
       <div class="ab-bar">
         <button class="btn donate" type="button" id="ab-play">Play</button>
@@ -350,7 +354,11 @@
       { name: "Clip 1", app: "assets/audio/1-app.flac", hw: "assets/audio/1-hw.flac", knobs: "assets/audio/1-knobs" },
       { name: "Clip 2", app: "assets/audio/2-app.flac", hw: "assets/audio/2-hw.flac", knobs: "assets/audio/2-knobs" },
       { name: "Clip 3", app: "assets/audio/3-app.flac", hw: "assets/audio/3-hw.flac", knobs: "assets/audio/3-knobs" },
-      { name: "Clip 4", app: "assets/audio/4-app.flac", hw: "assets/audio/4-hw.flac", knobs: "assets/audio/4-knobs" }
+      { name: "Clip 4", app: "assets/audio/4-app.flac", hw: "assets/audio/4-hw.flac", knobs: "assets/audio/4-knobs" },
+      { name: "Clip 5", app: "assets/audio/5-app.flac", hw: "assets/audio/5-hw.flac", knobs: "assets/audio/5-knobs",
+        // The cutoff knob turns with the sweep: [beat, position] pairs over the clip's 32 beats.
+        sweep: { beats: 32, points: [[0, 1], [4, 1], [4.5, .87], [6, .70], [8, .44], [10, .40], [12, .37], [13, .30], [15.5, 0], [19.5, 0],
+                                     [22, .33], [22.5, .44], [24, .45], [24.5, .62], [25.5, .68], [26.5, .84], [27.5, .90], [28, 1], [32, 1]] } }
     ];
     var FADE = 0.03; // seconds
     var box = document.getElementById("ab"), play = document.getElementById("ab-play");
@@ -365,6 +373,20 @@
       return cache[url];
     }
     var knobs = document.getElementById("ab-knobs"), knobsImg = document.getElementById("ab-knobs-img");
+    var turn = document.getElementById("ab-turn"), raf = 0;
+    function turnTo(v) {
+      var f = Math.round(Math.max(0, Math.min(1, v)) * 127);
+      turn.style.backgroundPosition = (f % 16) / 15 * 100 + "% " + (f >> 4) / 7 * 100 + "%";
+    }
+    function sweepStep() {
+      raf = 0;
+      var c = CLIPS[clip];
+      if (!nodes || !c.sweep) return;
+      var t = Math.max(0, ctx.currentTime - nodes.at) % nodes.len / nodes.len * c.sweep.beats, p = c.sweep.points, v = p[p.length - 1][1];
+      for (var i = 1; i < p.length; i++) if (t < p[i][0]) { v = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * (t - p[i - 1][0]) / (p[i][0] - p[i - 1][0]); break; }
+      turnTo(v);
+      raf = requestAnimationFrame(sweepStep);
+    }
     function showKnobs() {
       var c = CLIPS[clip];
       knobs.hidden = !c.knobs;
@@ -373,6 +395,8 @@
       var real = !!nodes && side === "hw", src = c.knobs + (real ? "-hw.jpg" : "-app.jpg");
       if (knobsImg.getAttribute("src") !== src) knobsImg.src = src;
       knobsImg.alt = (real ? "Hardware" : "Devil-303") + " knob positions for " + c.name;
+      turn.hidden = !c.sweep;
+      if (c.sweep) { turnTo(c.sweep.points[0][1]); if (nodes && !raf) raf = requestAnimationFrame(sweepStep); }
     }
     function show() {
       cols.forEach(function (c) {
@@ -395,6 +419,7 @@
     function stop() {
       token++;
       if (nodes) ["app", "hw"].forEach(function (k) { try { nodes[k].src.stop(); } catch (e) {} nodes[k].gain.disconnect(); });
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
       nodes = null; hint.textContent = ""; show();
     }
     function start() {
@@ -407,7 +432,7 @@
       Promise.all([load(c.app), load(c.hw)]).then(function (bufs) {
         if (mine !== token) return;
         var len = Math.min(bufs[0].duration, bufs[1].duration), at = ctx.currentTime + 0.05;
-        nodes = {};
+        nodes = { at: at, len: len };
         ["app", "hw"].forEach(function (k, i) {
           var src = ctx.createBufferSource(), gain = ctx.createGain();
           src.buffer = bufs[i]; src.loop = true; src.loopStart = 0; src.loopEnd = len;
