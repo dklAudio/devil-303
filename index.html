@@ -154,6 +154,36 @@
   @media (max-width: 860px) { .hero-photo { margin-top: 0; } }
   .photo-band { background: #161616; border-top: 1px solid var(--line); }
   .photo-band img { display: block; width: 100%; height: auto; }
+  /* Compare: hardware against the app */
+  #compare { padding: 56px 0; }
+  #compare .sub { margin-bottom: 24px; }
+  .ab { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .ab-col { position: relative; padding: 0; border: 1px solid #4a4643; border-radius: 6px; overflow: hidden; cursor: pointer;
+    background: #161616; color: #f1efea; font: inherit; text-align: left; aspect-ratio: 2000 / 982;
+    box-shadow: 0 14px 30px rgba(0,0,0,.35); transition: filter .25s, opacity .25s, border-color .25s; }
+  .ab-col img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .ab-hw { background: radial-gradient(ellipse at 50% 35%, #7a1f19 0%, #2a0f0d 55%, #161616 100%); }
+  .ab-label { position: absolute; left: 16px; top: 16px; z-index: 1; font: 700 14px/1 "SF Mono", Menlo, monospace;
+    letter-spacing: .16em; color: #ff6a5c; background: #0f0505; border: 1px solid #2c0f0e; border-radius: 4px; padding: 8px 12px; }
+  .ab-hw .ab-big { position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+    font: 800 clamp(26px, 4vw, 46px)/1.05 var(--font); letter-spacing: -.01em; color: #ffb3a8; }
+  .ab-state { position: absolute; right: 16px; bottom: 14px; z-index: 1; font: 600 13px/1 var(--font); color: #f1efea;
+    opacity: 0; transition: opacity .2s; }
+  .ab.playing .ab-col { filter: grayscale(1); opacity: .6; }
+  .ab.playing .ab-col.on { filter: none; opacity: 1; border-color: var(--print); }
+  .ab.playing .ab-col.on .ab-state { opacity: 1; }
+  .ab-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 18px; }
+  .ab-bar button { border: 0; cursor: pointer; font-family: var(--font); }
+  .ab-clip { padding: 10px 16px; border-radius: 5px; background: var(--panel-2); border: 1px solid #4a4643 !important;
+    font-weight: 600; font-size: 15px; color: var(--quiet); }
+  .ab-clip[aria-current="true"] { border-color: var(--print) !important; color: var(--ink); }
+  .ab-knobs { margin: 22px 0 0; }
+  .ab-knobs figcaption { color: var(--quiet); font-size: 15px; margin-bottom: 8px; }
+  .ab-knobs img { display: block; width: 100%; max-width: 1160px; height: auto; border: 1px solid #4a4643; border-radius: 6px; }
+  .ab-touch { display: none; }
+  @media (hover: none) { .ab-hover { display: none; } .ab-touch { display: inline; } }
+  .ab-hint { color: var(--quiet); font-size: 15px; }
+  @media (max-width: 860px) { .ab { gap: 10px; } .ab-col { aspect-ratio: 1 / 1; } .ab-label { left: 10px; top: 10px; font-size: 11px; padding: 6px 8px; } }
 </style>
 </head>
 <body>
@@ -163,6 +193,7 @@
     <a class="brand" href="#"><img src="assets/logo.png" alt="">dklAudio</a>
     <nav>
       <a href="#features">Features</a>
+      <a href="#compare">Compare</a>
       <a href="#screenshots">Screenshots</a>
       <a href="#license">License</a>
       <a class="nav-donate" href="#install">Demo</a>
@@ -207,6 +238,31 @@
   <div class="photo-band">
     <img src="assets/devil303-steps-render.jpg" alt="Devil-303 with its pattern editor open: 16 steps of notes, octaves, accents and slides in red LEDs" loading="lazy" width="2400" height="1350">
   </div>
+
+  <section id="compare">
+    <div class="wrap">
+      <h2>Hear it against the hardware</h2>
+      <p class="sub">The same pattern on a real unit and on Devil-303, playing together. <span class="ab-hover">Press Play, then move the mouse over a side to hear it.</span><span class="ab-touch">Tap a side to hear it.</span></p>
+      <div class="ab" id="ab">
+        <button class="ab-col ab-app" type="button" data-side="app" aria-pressed="false">
+          <img src="assets/compare-app.jpg" alt="Devil-303" loading="lazy" width="1200" height="590">
+          <span class="ab-label">DEVIL-303</span><span class="ab-state">Playing</span>
+        </button>
+        <button class="ab-col ab-hw" type="button" data-side="hw" aria-pressed="false">
+          <span class="ab-label">REAL HARDWARE</span><span class="ab-big">Real<br>Hardware</span><span class="ab-state">Playing</span>
+        </button>
+      </div>
+      <figure class="ab-knobs" id="ab-knobs" hidden>
+        <figcaption>Knob positions for this clip</figcaption>
+        <img id="ab-knobs-img" alt="" width="1160" height="150">
+      </figure>
+      <div class="ab-bar">
+        <button class="btn donate" type="button" id="ab-play">Play</button>
+        <span id="ab-clips"></span>
+        <span class="ab-hint" id="ab-hint" role="status"></span>
+      </div>
+    </div>
+  </section>
 
   <section id="screenshots">
     <div class="wrap">
@@ -284,6 +340,104 @@
         next.src = thumb.dataset.full;
       });
     });
+  })();
+</script>
+<script>
+  // Hardware against the app: both play together in a loop, one is muted.
+  (function () {
+    // One entry per pair of recordings.
+    var CLIPS = [
+      { name: "Clip 1", app: "assets/audio/1-app.flac", hw: "assets/audio/1-hw.flac", knobs: "assets/audio/1-knobs" },
+      { name: "Clip 2", app: "assets/audio/2-app.flac", hw: "assets/audio/2-hw.flac", knobs: "assets/audio/2-knobs" },
+      { name: "Clip 3", app: "assets/audio/3-app.flac", hw: "assets/audio/3-hw.flac", knobs: "assets/audio/3-knobs" },
+      { name: "Clip 4", app: "assets/audio/4-app.flac", hw: "assets/audio/4-hw.flac", knobs: "assets/audio/4-knobs" }
+    ];
+    var FADE = 0.03; // seconds
+    var box = document.getElementById("ab"), play = document.getElementById("ab-play");
+    var hint = document.getElementById("ab-hint"), clipBox = document.getElementById("ab-clips");
+    var cols = [].slice.call(box.querySelectorAll(".ab-col"));
+    var ctx = null, cache = {}, nodes = null, side = "app", clip = 0, token = 0;
+
+    function load(url) {
+      if (!cache[url]) cache[url] = fetch(url).then(function (r) {
+        if (!r.ok) throw new Error(url); return r.arrayBuffer();
+      }).then(function (b) { return ctx.decodeAudioData(b); });
+      return cache[url];
+    }
+    var knobs = document.getElementById("ab-knobs"), knobsImg = document.getElementById("ab-knobs-img");
+    function showKnobs() {
+      var c = CLIPS[clip];
+      knobs.hidden = !c.knobs;
+      if (!c.knobs) return;
+      // While the hardware side plays, the picture carries a REAL label in place of the logo.
+      var real = !!nodes && side === "hw", src = c.knobs + (real ? "-hw.jpg" : "-app.jpg");
+      if (knobsImg.getAttribute("src") !== src) knobsImg.src = src;
+      knobsImg.alt = (real ? "Hardware" : "Devil-303") + " knob positions for " + c.name;
+    }
+    function show() {
+      cols.forEach(function (c) {
+        var on = !!nodes && c.dataset.side === side;
+        c.classList.toggle("on", on); c.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      box.classList.toggle("playing", !!nodes);
+      play.textContent = nodes ? "Stop" : "Play";
+      showKnobs();
+    }
+    function listen(s) {
+      side = s;
+      if (nodes) ["app", "hw"].forEach(function (k) {
+        var g = nodes[k].gain.gain, t = ctx.currentTime;
+        g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+        g.linearRampToValueAtTime(k === side ? 1 : 0, t + FADE);
+      });
+      show();
+    }
+    function stop() {
+      token++;
+      if (nodes) ["app", "hw"].forEach(function (k) { try { nodes[k].src.stop(); } catch (e) {} nodes[k].gain.disconnect(); });
+      nodes = null; hint.textContent = ""; show();
+    }
+    function start() {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { hint.textContent = "This browser cannot play the comparison."; return; }
+      if (!ctx) ctx = new AC();
+      ctx.resume();
+      var mine = ++token, c = CLIPS[clip];
+      hint.textContent = "Loading…";
+      Promise.all([load(c.app), load(c.hw)]).then(function (bufs) {
+        if (mine !== token) return;
+        var len = Math.min(bufs[0].duration, bufs[1].duration), at = ctx.currentTime + 0.05;
+        nodes = {};
+        ["app", "hw"].forEach(function (k, i) {
+          var src = ctx.createBufferSource(), gain = ctx.createGain();
+          src.buffer = bufs[i]; src.loop = true; src.loopStart = 0; src.loopEnd = len;
+          gain.gain.value = k === side ? 1 : 0;
+          src.connect(gain); gain.connect(ctx.destination); src.start(at);
+          nodes[k] = { src: src, gain: gain };
+        });
+        hint.textContent = ""; show();
+      }).catch(function () { if (mine === token) { hint.textContent = "The audio could not be loaded."; } });
+    }
+    play.addEventListener("click", function () { if (nodes) stop(); else start(); });
+    cols.forEach(function (c) {
+      // Mouse: moving over a side switches to it. Touch and keyboard: a tap or Enter does, and starts playback.
+      c.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") listen(c.dataset.side); });
+      c.addEventListener("click", function () { listen(c.dataset.side); if (!nodes) start(); });
+    });
+    if (CLIPS.length > 1) CLIPS.forEach(function (c, i) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "ab-clip"; b.textContent = c.name;
+      if (i === 0) b.setAttribute("aria-current", "true");
+      b.addEventListener("click", function () {
+        if (i === clip) return;
+        [].forEach.call(clipBox.children, function (x) { x.removeAttribute("aria-current"); });
+        b.setAttribute("aria-current", "true");
+        var was = !!nodes; stop(); clip = i; showKnobs(); if (was) start();
+      });
+      clipBox.appendChild(b); clipBox.appendChild(document.createTextNode(" "));
+    });
+    CLIPS.forEach(function (c) { if (c.knobs) ["-app.jpg", "-hw.jpg"].forEach(function (e) { new Image().src = c.knobs + e; }); });
+    show();
   })();
 </script>
 </body>
